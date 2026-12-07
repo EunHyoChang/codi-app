@@ -88,6 +88,15 @@ dialog::backdrop{background:#0008}
 .note{font-size:13px;color:var(--mute)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;opacity:0;transition:opacity .3s;pointer-events:none}
 .toast.on{opacity:1}
+.fit{width:min(720px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;margin:0 auto;border-radius:0}
+.fitIn{display:flex;flex-direction:column;height:100%;padding-bottom:env(safe-area-inset-bottom);padding-top:env(safe-area-inset-top)}
+.stage{flex:1;position:relative;background:var(--card);display:grid;place-items:center;overflow:hidden;touch-action:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.stage .empty{position:absolute;inset:0;padding:24px}
+.fitMsg{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:14px;white-space:nowrap}
+.fitCtl{padding:12px 16px;display:grid;gap:10px}
+.fitSize{display:flex;gap:10px;align-items:center}.fitSize input{flex:1}
+.fitPick{display:inline-flex;align-items:center;cursor:pointer;position:relative}.fitPick input{position:absolute;opacity:0;width:1px}
 [hidden]{display:none!important}
 @media(max-width:600px){.top,.ed{grid-template-columns:minmax(0,1fr)}.ed img{max-height:280px;object-fit:contain}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -123,6 +132,7 @@ dialog::backdrop{background:#0008}
    <ul class="why" id="why"></ul>
    <div class="row" id="bestBtns" hidden>
     <button class="pri" id="wear">오늘 이걸로 입기</button>
+    <button id="tryOn">내 사진에 입혀 보기</button>
     <button id="shuffle">다른 조합 보기</button>
    </div>
   </section>
@@ -173,6 +183,29 @@ dialog::backdrop{background:#0008}
   <div class="row"><span class="note" id="edLeft"></span><button type="button" id="edCancel">닫기</button><button type="button" class="pri" id="edSave">저장</button></div>
  </div>
 </form></dialog>
+<dialog id="fit" class="fit"><div class="fitIn">
+ <div class="row" style="justify-content:space-between;padding:12px 16px">
+  <h2 style="font-size:22px">입혀 보기</h2>
+  <button type="button" id="fitClose">닫기</button>
+ </div>
+ <div class="stage" id="stage">
+  <canvas id="fitCv"></canvas>
+  <div class="empty" id="fitEmpty"><div><b style="color:var(--ink)">전신 사진이 필요해요</b><br>머리부터 발끝까지 나오게, 정면으로 서서 찍어 주세요.<br>밝은 단색 벽 앞이면 더 잘 맞아요.</div></div>
+  <div class="fitMsg" id="fitMsg" hidden></div>
+ </div>
+ <div class="fitCtl">
+  <div class="chips" id="fitLayers"></div>
+  <label class="note fitSize">크기 <input type="range" id="fitScale" min="50" max="160" value="100"></label>
+  <div class="row">
+   <label class="chip fitPick">전신 사진 찍기<input type="file" id="bodyCam" accept="image/*" capture="user"></label>
+   <label class="chip fitPick">앨범에서<input type="file" id="bodyPick" accept="image/*"></label>
+   <button type="button" id="fitHide">이 옷 빼기</button>
+   <button type="button" id="fitReset">자동으로 다시 맞추기</button>
+   <button type="button" class="pri" id="fitSave">이미지 저장</button>
+  </div>
+  <p class="note" style="margin:0">옷을 손가락으로 끌어 옮기고, 아래 막대로 크기를 바꿀 수 있어요. 사진은 이 기기 밖으로 나가지 않아요.</p>
+ </div>
+</div></dialog>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -199,9 +232,9 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 const daysAgo=s=>{if(!s)return 99;const [y,m,d]=s.split('-').map(Number);return Math.round((new Date().setHours(0,0,0,0)-new Date(y,m-1,d))/864e5)};
 
 /* ---------- image: resize + dominant colour ---------- */
-async function prep(file){
+async function prep(file,max=900){
   const bmp=await createImageBitmap(file,{imageOrientation:'from-image'}).catch(()=>createImageBitmap(file));
-  const k=Math.min(1,900/Math.max(bmp.width,bmp.height));
+  const k=Math.min(1,max/Math.max(bmp.width,bmp.height));
   const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
   c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
   const s=document.createElement('canvas');s.width=s.height=40;const g=s.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0,40,40);
@@ -343,7 +376,7 @@ function reasons(c,t){
   return r;
 }
 function recommend(){
-  const t=target(),style=$('#style').value,tagged=items.filter(i=>i.cat);
+  const t=target(),style=$('#style').value,tagged=items.filter(i=>i.cat&&i.cat!=='__body');
   const by=k=>tagged.filter(i=>i.cat===k);
   const pre=(arr,w,n=8)=>arr.map(i=>[i,Math.abs(i.warmth-w)+(daysAgo(i.lastWorn)<=2?1.5:0)]).sort((a,b)=>a[1]-b[1]).slice(0,n).map(x=>x[0]);
   const tops=pre(by('top'),t.top),bots=pre(by('bottom'),t.bottom),dresses=pre(by('dress'),(t.top+t.bottom)/2,5);
@@ -368,8 +401,8 @@ function renderRec(){
   $('#best').innerHTML=[c.outer,c.top,c.dress,c.bottom,c.shoes].map(fig).join('');
   $('#why').innerHTML=reasons(c,t).map(r=>`<li>${esc(r)}</li>`).join('');
   $('#bestBtns').hidden=false;
-  $('#alts').innerHTML=pick.slice(1).map((a,i)=>`<div class="alt"><div class="flat">${[a.outer,a.top,a.dress,a.bottom,a.shoes].map(fig).join('')}</div><div class="row" style="margin-top:10px;justify-content:space-between"><span class="note">${esc(reasons(a,t)[0])}</span><button type="button" data-alt="${i+1}">이걸로 할래요</button></div></div>`).join('')||'<p class="note">옷을 더 넣으면 다른 조합도 보여 드려요.</p>';
-  $('#alts').onclick=e=>{const b=e.target.closest('[data-alt]');if(b)wear(pick[+b.dataset.alt])};
+  $('#alts').innerHTML=pick.slice(1).map((a,i)=>`<div class="alt"><div class="flat">${[a.outer,a.top,a.dress,a.bottom,a.shoes].map(fig).join('')}</div><div class="row" style="margin-top:10px;justify-content:space-between"><span class="note">${esc(reasons(a,t)[0])}</span><span class="row"><button type="button" data-fit="${i+1}">입혀 보기</button><button type="button" data-alt="${i+1}">이걸로 할래요</button></span></div></div>`).join('')||'<p class="note">옷을 더 넣으면 다른 조합도 보여 드려요.</p>';
+  $('#alts').onclick=e=>{const f=e.target.closest('[data-fit]');if(f)return openFit(pick[+f.dataset.fit]);const b=e.target.closest('[data-alt]');if(b)wear(pick[+b.dataset.alt])};
 }
 async function wear(c){
   for(const p of [c.top,c.bottom,c.dress,c.outer,c.shoes].filter(Boolean)){p.lastWorn=today();p.worn=(p.worn||0)+1;await putItem(p)}
@@ -415,11 +448,137 @@ $('#imp').onchange=async e=>{
     renderAll();toast(n+'벌을 불러왔어요')}catch(err){toast('백업 파일을 읽지 못했어요')}
 };
 
+/* ---------- try-on (입혀 보기) ---------- */
+const FIT={combo:null,body:null,bodyImg:null,pose:null,layers:[],sel:0,cut:{}};
+const loadImg=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
+const fitMsg=m=>{const e=$('#fitMsg');e.hidden=!m;e.textContent=m||''};
+// 옷 사진 배경 지우기: 가장자리와 이어진 비슷한 색을 투명하게
+async function cutout(it){
+  if(FIT.cut[it.id])return FIT.cut[it.id];
+  const img=await loadImg(url(it));const k=Math.min(1,600/Math.max(img.width,img.height));
+  const W=Math.round(img.width*k),H=Math.round(img.height*k);
+  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,W,H);
+  const d=g.getImageData(0,0,W,H),p=d.data;
+  let br=0,bg=0,bb=0,n=0;const edge=(x,y)=>{const i=(y*W+x)*4;br+=p[i];bg+=p[i+1];bb+=p[i+2];n++};
+  for(let x=0;x<W;x+=2){edge(x,0);edge(x,H-1)}for(let y=0;y<H;y+=2){edge(0,y);edge(W-1,y)}
+  br/=n;bg/=n;bb/=n;
+  let vr=0;for(let x=0;x<W;x+=2){const i=x*4;vr+=Math.abs(p[i]-br)+Math.abs(p[i+1]-bg)+Math.abs(p[i+2]-bb)}
+  const tol=Math.min(120,Math.max(45,vr/(W/2)*2.2));
+  const near=i=>{const j=i*4;return Math.abs(p[j]-br)+Math.abs(p[j+1]-bg)+Math.abs(p[j+2]-bb)<tol};
+  const seen=new Uint8Array(W*H),st=[];
+  const push=i=>{if(!seen[i]&&near(i)){seen[i]=1;st.push(i)}};
+  for(let x=0;x<W;x++){push(x);push((H-1)*W+x)}for(let y=0;y<H;y++){push(y*W);push(y*W+W-1)}
+  while(st.length){const i=st.pop(),x=i%W;if(x>0)push(i-1);if(x<W-1)push(i+1);if(i>=W)push(i-W);if(i<W*H-W)push(i+W)}
+  let cleared=0,x0=W,y0=H,x1=0,y1=0;
+  for(let i=0;i<W*H;i++){if(seen[i]){p[i*4+3]=0;cleared++}else{const x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+  let out=c;
+  if(cleared>W*H*.08&&cleared<W*H*.92&&x1>x0&&y1>y0){
+    g.putImageData(d,0,0);
+    const m=document.createElement('canvas');m.width=x1-x0+1;m.height=y1-y0+1;const mg=m.getContext('2d');
+    mg.filter='blur(0.6px)';mg.drawImage(c,x0,y0,m.width,m.height,0,0,m.width,m.height);out=m;
+  }
+  return FIT.cut[it.id]=out;
+}
+async function detectPose(img){
+  try{
+    fitMsg('몸 위치를 찾는 중…');
+    if(!FIT.lm){const v=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+      const fs=await v.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+      FIT.lm=await v.PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'},runningMode:'IMAGE',numPoses:1})}
+    const r=FIT.lm.detect(img);fitMsg('');
+    if(r.landmarks&&r.landmarks[0])return r.landmarks[0].map(l=>({x:l.x*img.width,y:l.y*img.height}));
+    toast('몸을 못 찾아서 대략적인 위치에 놓았어요. 끌어서 맞춰 주세요');
+  }catch(e){console.warn(e);fitMsg('');toast('자동 맞춤을 못 써서 대략적인 위치에 놓았어요')}
+  return null;
+}
+function guessPose(W,H){ // 정면 전신 사진의 평균 비율
+  const P=[];const s=(i,x,y)=>P[i]={x:x*W,y:y*H};
+  s(11,.62,.2);s(12,.38,.2);s(23,.58,.5);s(24,.42,.5);s(27,.56,.93);s(28,.44,.93);s(25,.57,.72);s(26,.43,.72);return P;
+}
+function autoPlace(){
+  const P=FIT.pose,W=FIT.bodyImg.width;
+  const mid=(a,b)=>({x:(P[a].x+P[b].x)/2,y:(P[a].y+P[b].y)/2}),dist=(a,b)=>Math.hypot(P[a].x-P[b].x,P[a].y-P[b].y);
+  const sh=mid(11,12),hp=mid(23,24),an=mid(27,28),sw=Math.max(dist(11,12),W*.12),torso=Math.max(hp.y-sh.y,sw);
+  const hw=Math.max(dist(23,24),sw*.6);
+  for(const L of FIT.layers){
+    const a=L.cv.height/L.cv.width;let w,cx,y;
+    if(L.cat==='top'){w=sw*1.85;cx=sh.x;y=sh.y-torso*.14}
+    else if(L.cat==='outer'){w=sw*2.05;cx=sh.x;y=sh.y-torso*.16}
+    else if(L.cat==='dress'){w=sw*1.9;cx=sh.x;y=sh.y-torso*.12}
+    else if(L.cat==='bottom'){const h=(an.y-hp.y)*1.1;w=Math.min(Math.max(h/a,hw*1.7),hw*3.4);cx=hp.x;y=hp.y-torso*.1}
+    else{w=Math.max(Math.hypot(P[27].x-P[28].x,P[27].y-P[28].y)*2.2,sw*.9);cx=an.x;y=an.y-w*a*.45}
+    L.w=w;L.h=w*a;L.x=cx-w/2;L.y=y;L.s=1;
+  }
+  $('#fitScale').value=100;drawFit();
+}
+const ORDER={bottom:0,top:1,dress:1,outer:2,shoes:3};
+function drawFit(){
+  const cv=$('#fitCv'),g=cv.getContext('2d');if(!FIT.bodyImg)return;
+  g.clearRect(0,0,cv.width,cv.height);g.drawImage(FIT.bodyImg,0,0);
+  for(const L of [...FIT.layers].filter(l=>!l.off).sort((a,b)=>ORDER[a.cat]-ORDER[b.cat])){
+    const w=L.w*L.s,h=L.h*L.s,x=L.x+(L.w-w)/2,y=L.y;
+    g.save();g.shadowColor='#0005';g.shadowBlur=cv.width/80;g.shadowOffsetY=cv.width/200;
+    g.globalAlpha=L.cat==='outer'?.97:1;g.drawImage(L.cv,x,y,w,h);g.restore();
+  }
+}
+function renderLayers(){
+  $('#fitLayers').innerHTML=FIT.layers.map((L,i)=>`<button type="button" class="chip" data-l="${i}" aria-pressed="${i===FIT.sel}" style="${L.off?'opacity:.45;text-decoration:line-through':''}">${esc(L.label)}</button>`).join('');
+  $('#fitHide').textContent=FIT.layers[FIT.sel]?.off?'이 옷 다시 넣기':'이 옷 빼기';
+  const L=FIT.layers[FIT.sel];if(L)$('#fitScale').value=Math.round(L.s*100);
+}
+$('#fitLayers').onclick=e=>{const b=e.target.closest('[data-l]');if(b){FIT.sel=+b.dataset.l;renderLayers()}};
+$('#fitScale').oninput=e=>{const L=FIT.layers[FIT.sel];if(L){L.s=e.target.value/100;drawFit()}};
+async function setupFit(){
+  const has=!!FIT.body;$('#fitEmpty').hidden=has;$('#fitCv').hidden=!has;
+  if(!has){FIT.layers=[];renderLayers();return}
+  FIT.bodyImg=await loadImg(url(FIT.body));
+  const cv=$('#fitCv');cv.width=FIT.bodyImg.width;cv.height=FIT.bodyImg.height;
+  cv.getContext('2d').drawImage(FIT.bodyImg,0,0);
+  const c=FIT.combo,parts=[c.bottom,c.top,c.dress,c.outer,c.shoes].filter(Boolean);
+  fitMsg('옷 배경 지우는 중…');
+  FIT.layers=await Promise.all(parts.map(async p=>({cat:p.cat,label:p.name||p.color+' '+CATN[p.cat],cv:await cutout(p),s:1})));
+  FIT.pose=(FIT.body.pose)||(await detectPose(FIT.bodyImg));
+  if(FIT.pose&&!FIT.body.pose){FIT.body.pose=FIT.pose;putItem(FIT.body)}
+  if(!FIT.pose)FIT.pose=guessPose(FIT.bodyImg.width,FIT.bodyImg.height);
+  fitMsg('');FIT.sel=Math.max(0,FIT.layers.findIndex(l=>l.cat==='top'||l.cat==='dress'));renderLayers();autoPlace();
+}
+async function openFit(c){
+  if(!c)return;FIT.combo=c;
+  $('#fit').showModal();setupFit();
+}
+async function setBody(file){
+  if(!file)return;const {blob}=await prep(file,1400);
+  if(urls.__body){URL.revokeObjectURL(urls.__body);delete urls.__body}
+  FIT.body={id:'__body',cat:'__body',img:blob,pose:null};await putItem(FIT.body);
+  setupFit();
+}
+$('#bodyCam').onchange=e=>{setBody(e.target.files[0]);e.target.value=''};
+$('#bodyPick').onchange=e=>{setBody(e.target.files[0]);e.target.value=''};
+$('#fitClose').onclick=()=>$('#fit').close();
+$('#fitHide').onclick=()=>{const L=FIT.layers[FIT.sel];if(L){L.off=!L.off;renderLayers();drawFit()}};
+$('#fitReset').onclick=()=>FIT.layers.length&&autoPlace();
+{ // 끌어서 옮기기
+  const cv=$('#fitCv');let drag=null;
+  const pt=e=>{const r=cv.getBoundingClientRect(),k=Math.min(r.width/cv.width,r.height/cv.height),ox=(r.width-cv.width*k)/2,oy=(r.height-cv.height*k)/2;return {x:(e.clientX-r.left-ox)/k,y:(e.clientY-r.top-oy)/k}};
+  cv.addEventListener('pointerdown',e=>{const p=pt(e);
+    const hit=[...FIT.layers.keys()].filter(i=>!FIT.layers[i].off).sort((a,b)=>ORDER[FIT.layers[b].cat]-ORDER[FIT.layers[a].cat]).find(i=>{const L=FIT.layers[i],w=L.w*L.s,x=L.x+(L.w-w)/2;return p.x>=x&&p.x<=x+w&&p.y>=L.y&&p.y<=L.y+L.h*L.s});
+    if(hit===undefined)return;FIT.sel=hit;renderLayers();drag={p,x:FIT.layers[hit].x,y:FIT.layers[hit].y};cv.setPointerCapture(e.pointerId)});
+  cv.addEventListener('pointermove',e=>{if(!drag)return;const p=pt(e),L=FIT.layers[FIT.sel];L.x=drag.x+p.x-drag.p.x;L.y=drag.y+p.y-drag.p.y;drawFit()});
+  cv.addEventListener('pointerup',()=>drag=null);cv.addEventListener('pointercancel',()=>drag=null);
+}
+$('#fitSave').onclick=()=>{
+  if(!FIT.bodyImg)return;
+  $('#fitCv').toBlob(async b=>{const f=new File([b],`코디-${today()}.jpg`,{type:'image/jpeg'});
+    try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'오늘의 코디'});return}}catch(e){if(e.name==='AbortError')return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('이미지를 저장했어요')},'image/jpeg',.9);
+};
+$('#tryOn').onclick=()=>openFit(current);
+
 /* ---------- start ---------- */
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 try{navigator.storage?.persist?.()}catch(e){}
 try{$('#style').value=localStorage.getItem('codi-style')||''}catch(e){}
-loadAll().then(a=>{items=a||[];renderAll();if(!items.length)tab('closet')}).catch(()=>{toast('이 브라우저에서는 저장을 쓸 수 없어요');renderAll()});
+loadAll().then(a=>{items=(a||[]).filter(i=>i.id!=='__body');FIT.body=(a||[]).find(i=>i.id==='__body')||null;renderAll();if(!items.length)tab('closet')}).catch(()=>{toast('이 브라우저에서는 저장을 쓸 수 없어요');renderAll()});
 let saved=null;try{saved=JSON.parse(localStorage.getItem('codi-loc'))}catch(e){}
 if(saved)getWeather(saved.lat,saved.lon,saved.label);else{getWeather(37.566,126.978,'서울');useGps()}
 }
