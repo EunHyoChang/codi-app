@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2f4b9a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="오늘뭐입지">
+<title>오늘 뭐 입지</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* VOICE: 친근하고 깔끔한 개인 옷장 도구, 아침에 3초 안에 답을 주는 톤
+   IDEA: 옷에 달린 행택(hang tag) — 날씨가 태그 한 장, 코디가 바닥에 펼친 플랫레이
+   PICTURE: 날씨 색으로 물든 패널 위에 오늘의 코디 사진을 플랫레이로 배치
+   COLOUR and TYPE: 흰 바탕, 데님 블루 #2f4b9a 주색, 날씨색 보조, 토마토 #ff5a3c 포인트 / Pretendard 800·500
+   LAYOUT: 상단 밴드 = 날씨 태그 + 코디 플랫레이, 아래 탭(오늘의 코디 · 내 옷장), 600px 이하 세로 스택 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#11141b);--ink:light-dark(#151821,#eef0f5);--mute:light-dark(#5d6372,#a3a9b8);--line:light-dark(#e3e6ee,#2a303d);--card:light-dark(#f5f6fa,#1a1f2a);--denim:light-dark(#2f4b9a,#8ea6ec);--accent:#ff5a3c;--sky:light-dark(#dfe9ff,#1c2a4a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,"Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;background:var(--card);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,label:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+.pri{background:var(--denim);color:var(--bg)}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--sky);transition:background .6s;padding-top:max(clamp(20px,3.5vw,48px),env(safe-area-inset-top))}
+main.band{padding-bottom:max(clamp(20px,3.5vw,48px),env(safe-area-inset-bottom))}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(16px,3vw,40px);align-items:stretch}
+.tag{background:var(--bg);border-radius:20px;padding:24px;position:relative;box-shadow:0 10px 30px #0001}
+.tag::before{content:"";position:absolute;top:18px;right:20px;width:14px;height:14px;border-radius:50%;border:3px solid var(--line)}
+.brand{font-weight:800;color:var(--denim);font-size:15px;margin-bottom:14px}
+.temp{font-size:clamp(64px,9vw,104px);font-weight:800;line-height:1;letter-spacing:-.04em}
+.wx{display:flex;gap:14px;align-items:center}
+.wx svg{width:64px;height:64px;flex:none}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:18px 0 14px}
+.facts div{background:var(--card);border-radius:12px;padding:8px 10px;font-size:13px;color:var(--mute)}
+.facts b{display:block;font-size:17px;color:var(--ink);white-space:nowrap}
+.loc{display:flex;gap:8px;flex-wrap:wrap}
+.loc input{flex:1 1 140px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+.guide{margin-top:12px;font-weight:600;font-size:15px}
+.lay{background:var(--bg);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:12px;box-shadow:0 10px 30px #0001;min-height:360px}
+.lay h2{font-size:clamp(24px,3vw,34px)}
+.flat{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px;align-items:center}
+.flat figure{margin:0;text-align:center}
+.flat img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px;background:var(--card);box-shadow:0 6px 16px #0002}
+.flat figcaption{font-size:13px;color:var(--mute);margin-top:4px}
+.why{margin:0;padding-left:18px;color:var(--mute);font-size:15px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.empty{flex:1;display:grid;place-items:center;text-align:center;color:var(--mute);gap:8px}
+.empty svg{width:120px;color:var(--denim)}
+nav{display:flex;gap:6px;border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{background:none;border-radius:0;border-bottom:3px solid transparent;color:var(--mute)}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--accent)}
+.alts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
+.alt{border:1px solid var(--line);border-radius:16px;padding:14px}
+.alt .flat{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.alt .flat img{border-radius:8px;box-shadow:none}
+.alt figcaption{display:none}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-weight:500}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:16px}
+.item{background:var(--card);border-radius:16px;padding:8px;text-align:left;font-weight:500;display:block;height:auto}
+.item img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;display:block;background:var(--line)}
+.item .meta{display:flex;justify-content:space-between;gap:6px;font-size:13px;padding:6px 2px 0}
+.item.todo{outline:2px dashed var(--accent)}
+.dots{letter-spacing:1px;color:var(--accent);white-space:nowrap}
+.drop{border:2px dashed var(--line);border-radius:18px;padding:28px;text-align:center;color:var(--mute);margin-top:16px}
+.drop.on{border-color:var(--denim);background:var(--sky)}
+.drop label{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:12px;background:var(--denim);color:var(--bg);font-weight:700;cursor:pointer;margin-top:8px}
+.drop input{position:absolute;opacity:0;width:1px}
+.drop .cam{display:none;margin-left:8px;background:var(--accent)}
+@media(pointer:coarse){.drop .cam{display:inline-flex}.drop>strong{display:none}}
+dialog{border:0;border-radius:20px;padding:0;width:min(760px,94vw);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0008}
+.ed{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:18px;padding:20px}
+.ed img{width:100%;border-radius:14px;aspect-ratio:3/4;object-fit:cover}
+.ed h3{font-size:14px;color:var(--mute);margin:12px 0 6px;font-weight:600}
+.sw{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;border:2px solid var(--line)}
+.sw[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:2px}
+.ed input[type=text]{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+.foot{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;padding:0 20px 20px}
+.note{font-size:13px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.on{opacity:1}
+[hidden]{display:none!important}
+@media(max-width:600px){.top,.ed{grid-template-columns:minmax(0,1fr)}.ed img{max-height:280px;object-fit:contain}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band" id="hdr">
+ <div class="wrap top">
+  <section class="tag" aria-label="오늘 날씨">
+   <div class="brand">오늘 뭐 입지</div>
+   <div class="wx"><span id="wxIcon"></span><div><div class="temp" id="temp">--°</div><div id="wxText">날씨를 불러오는 중…</div></div></div>
+   <div class="facts">
+    <div>체감(낮)<b id="feel">--</b></div>
+    <div>최저 / 최고<b id="mm">--</b></div>
+    <div>강수확률<b id="rain">--</b></div>
+   </div>
+   <form class="loc" id="locForm">
+    <input id="city" type="text" placeholder="도시 이름 (예: 부산)" aria-label="도시 이름">
+    <button type="submit">검색</button>
+    <button type="button" id="gps">현재 위치</button>
+   </form>
+   <div class="guide" id="guide"></div>
+   <div class="note" id="place"></div>
+  </section>
+  <section class="lay" aria-label="오늘의 코디">
+   <div class="row" style="justify-content:space-between">
+    <h2>오늘의 코디</h2>
+    <select id="style" aria-label="스타일" style="min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 10px">
+     <option value="">스타일 상관없음</option><option>캐주얼</option><option>출근·포멀</option><option>운동·스포티</option>
+    </select>
+   </div>
+   <div id="best" class="flat"></div>
+   <ul class="why" id="why"></ul>
+   <div class="row" id="bestBtns" hidden>
+    <button class="pri" id="wear">오늘 이걸로 입기</button>
+    <button id="shuffle">다른 조합 보기</button>
+   </div>
+  </section>
+ </div>
+</header>
+
+<main class="band"><div class="wrap">
+ <nav role="tablist">
+  <button role="tab" aria-selected="true" data-tab="alts">다른 추천</button>
+  <button role="tab" aria-selected="false" data-tab="closet">내 옷장 <span id="cnt"></span></button>
+ </nav>
+ <section id="tab-alts" style="padding-top:18px">
+  <div class="alts" id="alts"></div>
+ </section>
+ <section id="tab-closet" hidden>
+  <div class="drop" id="drop">
+   <strong style="color:var(--ink)">옷 사진을 여기로 끌어다 놓으세요</strong><br>여러 장을 한 번에 넣을 수 있어요. 넣은 뒤 종류와 두께만 골라 주면 돼요.<br>
+   <label>앨범에서 고르기<input type="file" id="file" accept="image/*" multiple></label>
+   <label class="cam">바로 찍기<input type="file" id="cam" accept="image/*" capture="environment"></label>
+  </div>
+  <div class="row" style="margin-top:16px;justify-content:space-between">
+   <div class="chips" id="filters"></div>
+   <button id="todoBtn" hidden></button>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="row" style="margin-top:24px">
+   <button id="exp">백업 파일 저장</button>
+   <label class="chip" style="display:inline-flex;align-items:center;cursor:pointer">백업 불러오기<input type="file" id="imp" accept=".json" style="position:absolute;opacity:0;width:1px"></label>
+  </div>
+  <p class="note">사진은 이 기기 안에만 저장돼요. PC에서 쓰던 옷장은 PC에서 백업 파일을 저장한 뒤 여기서 불러오면 옮겨져요.</p>
+ </section>
+</div></main>
+
+<dialog id="dlg"><form method="dialog" id="edForm">
+ <div class="ed">
+  <img id="edImg" alt="">
+  <div>
+   <h3>종류</h3><div class="chips" id="edCat"></div>
+   <h3>두께 · 보온</h3><div class="chips" id="edWarm"></div>
+   <h3>색상 <span class="note">(사진에서 자동으로 골랐어요)</span></h3><div class="chips" id="edColor"></div>
+   <h3>스타일</h3><div class="chips" id="edStyle"></div>
+   <h3>기타</h3><div class="chips"><button type="button" class="chip" id="edRain" aria-pressed="false">비 와도 괜찮아요 (방수)</button></div>
+   <h3>이름 (선택)</h3><input type="text" id="edName" placeholder="예: 회색 후드티">
+  </div>
+ </div>
+ <div class="foot">
+  <button type="button" id="edDel" style="color:var(--accent)">삭제</button>
+  <div class="row"><span class="note" id="edLeft"></span><button type="button" id="edCancel">닫기</button><button type="button" class="pri" id="edSave">저장</button></div>
+ </div>
+</form></dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CATS=[['top','상의'],['bottom','하의'],['outer','아우터'],['dress','원피스'],['shoes','신발']];
+const CATN=Object.fromEntries(CATS);
+const WARM=[[1,'아주 얇음'],[2,'얇음'],[3,'보통'],[4,'두꺼움'],[5,'아주 따뜻']];
+const COLORS=[['블랙','#1b1b1b'],['화이트','#f4f4f2'],['그레이','#9a9a9a'],['네이비','#1f2d4f'],['베이지','#d8c3a0'],['브라운','#7a5236'],['데님','#4a6fa5'],['블루','#2f6fd6'],['그린','#3f7d4e'],['카키','#6b6b3a'],['레드','#c8322f'],['핑크','#f0a3b5'],['옐로','#f2c94c'],['퍼플','#7b5ea7'],['오렌지','#e8823a']];
+const NEUTRAL=new Set(['블랙','화이트','그레이','네이비','베이지','브라운','데님']);
+const STYLES=['캐주얼','출근·포멀','운동·스포티','무관'];
+let items=[],urls={},wx=null,shuffleN=0,filter='all',editing=null,queue=[];
+
+/* ---------- storage (IndexedDB) ---------- */
+let dbp=new Promise((res,rej)=>{const r=indexedDB.open('codi-closet',1);r.onupgradeneeded=()=>r.result.createObjectStore('items',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const tx=async(mode,fn)=>{const d=await dbp;return new Promise((res,rej)=>{const t=d.transaction('items',mode);const st=t.objectStore('items');const out=fn(st);t.oncomplete=()=>res(out&&out.result);t.onerror=()=>rej(t.error)})};
+const putItem=it=>tx('readwrite',s=>s.put(it));
+const delItem=id=>tx('readwrite',s=>s.delete(id));
+const loadAll=()=>tx('readonly',s=>s.getAll());
+const url=it=>urls[it.id]||(urls[it.id]=URL.createObjectURL(it.img));
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const daysAgo=s=>{if(!s)return 99;const [y,m,d]=s.split('-').map(Number);return Math.round((new Date().setHours(0,0,0,0)-new Date(y,m-1,d))/864e5)};
+
+/* ---------- image: resize + dominant colour ---------- */
+async function prep(file){
+  const bmp=await createImageBitmap(file,{imageOrientation:'from-image'}).catch(()=>createImageBitmap(file));
+  const k=Math.min(1,900/Math.max(bmp.width,bmp.height));
+  const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+  c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  const s=document.createElement('canvas');s.width=s.height=40;const g=s.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0,40,40);
+  const px=g.getImageData(0,0,40,40).data;const bg=[px[0],px[1],px[2]];
+  let r=0,gg=0,b=0,n=0;
+  for(let y=8;y<32;y++)for(let x=8;x<32;x++){const i=(y*40+x)*4;const d=Math.abs(px[i]-bg[0])+Math.abs(px[i+1]-bg[1])+Math.abs(px[i+2]-bg[2]);if(d>40){r+=px[i];gg+=px[i+1];b+=px[i+2];n++}}
+  if(!n){for(let y=12;y<28;y++)for(let x=12;x<28;x++){const i=(y*40+x)*4;r+=px[i];gg+=px[i+1];b+=px[i+2];n++}}
+  r/=n;gg/=n;b/=n;
+  let best=COLORS[0][0],bd=1e9;
+  for(const [nm,hex] of COLORS){const h=parseInt(hex.slice(1),16);const d=(r-(h>>16))**2+(gg-((h>>8)&255))**2+(b-(h&255))**2;if(d<bd){bd=d;best=nm}}
+  const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',.85));
+  return {blob,color:best};
+}
+async function addFiles(files){
+  const list=[...files].filter(f=>f.type.startsWith('image/'));if(!list.length)return;
+  toast(list.length+'장 넣는 중…');
+  const added=[];
+  for(const f of list){
+    try{const {blob,color}=await prep(f);const nm=f.name.replace(/\.[^.]+$/,'');
+      const it={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),img:blob,cat:'',warmth:3,color,style:'무관',rainOk:false,name:/^(img|dsc|kakao|photo|image|screenshot|\d)/i.test(nm)?'':nm,lastWorn:'',worn:0,added:today()};
+      await putItem(it);items.push(it);added.push(it.id)}catch(e){console.warn(e)}
+  }
+  renderAll();queue=added;toast(added.length+'장 추가! 이제 하나씩 태그를 골라 주세요');if(queue.length)openEd(queue.shift());
+}
+
+/* ---------- editor ---------- */
+const chipSet=(el,opts,val,cb,sw)=>{el.innerHTML=opts.map(([v,l])=>sw?`<button type="button" class="sw" title="${esc(l)}" aria-label="${esc(l)}" aria-pressed="${v===val}" data-v="${esc(v)}" style="background:${COLORS.find(c=>c[0]===v)[1]}"></button>`:`<button type="button" class="chip" aria-pressed="${String(v)===String(val)}" data-v="${esc(v)}">${esc(l)}</button>`).join('');el.onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;el.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b));cb(b.dataset.v)}};
+let draft={};
+function openEd(id){
+  const it=items.find(i=>i.id===id);if(!it)return;editing=it;draft={...it};
+  $('#edImg').src=url(it);
+  chipSet($('#edCat'),CATS,draft.cat,v=>{draft.cat=v;if(v==='shoes'&&draft.warmth>3)draft.warmth=3});
+  chipSet($('#edWarm'),WARM,draft.warmth,v=>draft.warmth=+v);
+  chipSet($('#edColor'),COLORS.map(c=>[c[0],c[0]]),draft.color,v=>draft.color=v,true);
+  chipSet($('#edStyle'),STYLES.map(s=>[s,s==='무관'?'어디든 OK':s]),draft.style,v=>draft.style=v);
+  $('#edRain').setAttribute('aria-pressed',!!draft.rainOk);$('#edName').value=draft.name||'';
+  $('#edLeft').textContent=queue.length?`남은 사진 ${queue.length}장`:'';
+  $('#edSave').textContent=queue.length?'저장하고 다음':'저장';
+  if(!$('#dlg').open)$('#dlg').showModal();
+}
+$('#edRain').onclick=e=>{draft.rainOk=!draft.rainOk;e.currentTarget.setAttribute('aria-pressed',draft.rainOk)};
+$('#edSave').onclick=async()=>{
+  if(!draft.cat){toast('종류(상의·하의 등)를 골라 주세요');return}
+  draft.name=$('#edName').value.trim();Object.assign(editing,draft);await putItem(editing);renderAll();
+  if(queue.length)openEd(queue.shift());else{$('#dlg').close();toast('저장했어요')}
+};
+$('#edCancel').onclick=()=>{queue=[];$('#dlg').close()};
+$('#edDel').onclick=async()=>{
+  const b=$('#edDel');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='정말 삭제할까요?';setTimeout(()=>{b.dataset.sure='';b.textContent='삭제'},3000);return}
+  b.dataset.sure='';b.textContent='삭제';
+  await delItem(editing.id);items=items.filter(i=>i!==editing);renderAll();
+  if(queue.length)openEd(queue.shift());else $('#dlg').close();
+};
+
+/* ---------- weather ---------- */
+const WX=c=>c===0?['맑음','sun']:c<=2?['구름 조금','part']:c===3?['흐림','cloud']:c<=48?['안개','cloud']:c<=67||(c>=80&&c<=82)?['비','rain']:c<=77||c===85||c===86?['눈','snow']:['뇌우','rain'];
+const SKY={sun:'light-dark(#ffe9a8,#3a3216)',part:'light-dark(#dfe9ff,#1c2a4a)',cloud:'light-dark(#e4e6ec,#23262e)',rain:'light-dark(#c9d6e8,#1a2433)',snow:'light-dark(#eef4ff,#202838)'};
+const ICON={
+ sun:'<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="13" fill="#f6b81a"/><g stroke="#f6b81a" stroke-width="4" stroke-linecap="round"><path d="M32 6v7M32 51v7M6 32h7M51 32h7M13.6 13.6l5 5M45.4 45.4l5 5M13.6 50.4l5-5M45.4 18.6l5-5"/></g></svg>',
+ part:'<svg viewBox="0 0 64 64"><circle cx="24" cy="24" r="11" fill="#f6b81a"/><path d="M20 50h28a10 10 0 0 0 0-20 14 14 0 0 0-26 4 8 8 0 0 0-2 16z" fill="#c4cbd8"/></svg>',
+ cloud:'<svg viewBox="0 0 64 64"><path d="M16 48h32a11 11 0 0 0 0-22 15 15 0 0 0-29 4 9 9 0 0 0-3 18z" fill="#a9b1c0"/></svg>',
+ rain:'<svg viewBox="0 0 64 64"><path d="M16 38h32a10 10 0 0 0 0-20 14 14 0 0 0-27 4 8 8 0 0 0-5 16z" fill="#8f9ab0"/><g stroke="#3d7be0" stroke-width="4" stroke-linecap="round"><path d="M22 46l-3 8M34 46l-3 8M46 46l-3 8"/></g></svg>',
+ snow:'<svg viewBox="0 0 64 64"><path d="M16 38h32a10 10 0 0 0 0-20 14 14 0 0 0-27 4 8 8 0 0 0-5 16z" fill="#b8c2d4"/><g fill="#7fa7e8"><circle cx="22" cy="50" r="3"/><circle cx="34" cy="54" r="3"/><circle cx="46" cy="50" r="3"/></g></svg>'};
+async function getWeather(lat,lon,label){
+  try{
+    const q=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&hourly=apparent_temperature,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1`;
+    const j=await (await fetch(q)).json();
+    const day=j.hourly.apparent_temperature.slice(8,21);const feel=day.reduce((a,b)=>a+b,0)/day.length;
+    const rainH=j.hourly.precipitation_probability.slice(7,22);
+    wx={now:j.current.temperature_2m,app:j.current.apparent_temperature,code:j.current.weather_code,dcode:j.daily.weather_code[0],max:j.daily.temperature_2m_max[0],min:j.daily.temperature_2m_min[0],rain:Math.max(j.daily.precipitation_probability_max[0]??0,...rainH.map(v=>v??0)),feel,minFeel:Math.min(...j.hourly.apparent_temperature.slice(7,22)),wind:j.current.wind_speed_10m,label};
+    try{localStorage.setItem('codi-loc',JSON.stringify({lat,lon,label}))}catch(e){}
+    renderWx();renderRec();
+  }catch(e){$('#wxText').textContent='날씨를 못 불러왔어요. 인터넷 연결을 확인해 주세요.'}
+}
+function renderWx(){
+  const [txt,ic]=WX(wx.rain>=60&&wx.dcode>=51?wx.dcode:wx.code);
+  $('#temp').textContent=Math.round(wx.now)+'°';
+  $('#wxText').textContent=`${txt} · 체감 ${Math.round(wx.app)}° · 바람 ${Math.round(wx.wind)}km/h`;
+  $('#wxIcon').innerHTML=ICON[wx.rain>=60&&ic!=='snow'?'rain':ic];
+  $('#hdr').style.background=SKY[wx.rain>=60&&ic!=='snow'?'rain':ic];
+  $('#feel').textContent=Math.round(wx.feel)+'°';
+  $('#mm').textContent=`${Math.round(wx.min)}° / ${Math.round(wx.max)}°`;
+  $('#rain').textContent=wx.rain+'%';
+  $('#place').textContent=wx.label+' 기준 · Open-Meteo';
+  $('#guide').textContent=target().guide;
+}
+$('#locForm').onsubmit=async e=>{e.preventDefault();const n=$('#city').value.trim();if(!n)return;
+  try{const j=await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(n)}&count=1&language=ko`)).json();
+    if(!j.results?.length){toast('도시를 못 찾았어요');return}const r=j.results[0];getWeather(r.latitude,r.longitude,r.name)}catch(e){toast('검색에 실패했어요')}};
+const useGps=()=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>getWeather(p.coords.latitude.toFixed(3),p.coords.longitude.toFixed(3),'현재 위치'),()=>toast('위치 권한이 없어 도시 이름으로 검색해 주세요'),{timeout:8000}):toast('위치를 쓸 수 없어요');
+$('#gps').onclick=useGps;
+
+/* ---------- recommendation ---------- */
+const BANDS=[ // feel ≥ t
+ [28,1,1,0,0,'민소매·반팔, 반바지가 좋은 한여름 날씨'],
+ [23,1,2,0,0,'반팔에 얇은 바지·면바지면 충분해요'],
+ [20,2,2,1,1,'긴팔 티나 얇은 셔츠, 걸칠 가디건 하나'],
+ [17,3,2,2,1,'맨투맨·얇은 니트에 가벼운 겉옷'],
+ [12,3,3,2,2,'자켓이나 가디건을 꼭 챙기세요'],
+ [9,3,3,3,2,'트렌치코트·점퍼가 필요한 날'],
+ [5,4,3,4,2,'코트에 니트, 따뜻하게 입으세요'],
+ [-99,4,4,5,2,'패딩에 두꺼운 니트, 목도리까지']];
+function target(){
+  const f=wx?wx.feel:15;const b=BANDS.find(x=>f>=x[0]);
+  const t={top:b[1],bottom:b[2],outer:b[3],need:b[4],guide:`체감 ${Math.round(f)}° — ${b[5]}`};
+  if(wx&&wx.max-wx.min>=10&&t.need===0){t.need=1;t.outer=Math.max(t.outer,1);t.guide+=' (일교차가 커서 아침저녁엔 얇은 겉옷)'}
+  else if(wx&&wx.max-wx.min>=10)t.guide+=' · 일교차가 커요';
+  if(wx&&wx.rain>=50)t.guide+=` · 비 올 확률 ${wx.rain}%, 우산 챙기세요`;
+  return t;
+}
+function score(c,t,style,seed){
+  let s=0;const why=[];const rainy=wx&&wx.rain>=50;
+  if(c.dress){s-=Math.abs(c.dress.warmth-(t.top+t.bottom)/2)*2}
+  else{s-=Math.abs(c.top.warmth-t.top)*2+Math.abs(c.bottom.warmth-t.bottom)*2}
+  if(c.outer){s-=Math.abs(c.outer.warmth-t.outer)*1.8;if(t.need===0)s-=3;if(t.need===1)s+=.3}
+  else if(t.need===2){s-=6}
+  if(c.shoes){s-=Math.max(0,Math.abs(c.shoes.warmth-Math.min(t.top,3))-1)*1.5;if(rainy)s+=c.shoes.rainOk?1.5:-.5}
+  if(rainy&&c.outer?.rainOk)s+=1;
+  const parts=[c.top,c.bottom,c.dress,c.outer,c.shoes].filter(Boolean);
+  const loud=parts.filter(p=>!NEUTRAL.has(p.color));
+  if(loud.length>2)s-=1.5*(loud.length-2);
+  if(c.top&&c.bottom&&c.top.color===c.bottom.color&&!NEUTRAL.has(c.top.color))s-=1;
+  if(loud.length===1)s+=.4;
+  for(const p of parts){const d=daysAgo(p.lastWorn);if(d<=2)s-=2;else if(d<=5)s-=.8;
+    if(style&&p.style!=='무관'&&p.style!==style)s-=1.5}
+  let h=seed;for(const p of parts)for(const ch of p.id)h=(h*31+ch.charCodeAt(0))>>>0;
+  s+=(h%1000)/1000*(seed?2.2:.3);
+  return s;
+}
+function reasons(c,t){
+  const r=[];const lbl=p=>p.name||`${p.color} ${CATN[p.cat]}`;
+  const main=c.dress?lbl(c.dress):`${lbl(c.top)} + ${lbl(c.bottom)}`;
+  r.push(`${main}: 체감 ${wx?Math.round(wx.feel):'--'}°에 맞는 두께(${WARM[(c.dress||c.top).warmth-1][1]})예요`);
+  if(c.outer)r.push(`${lbl(c.outer)}: ${t.need===2?'오늘은 겉옷이 꼭 필요해요':wx&&wx.minFeel<t.outer*4+8?`아침·저녁 체감 ${Math.round(wx.minFeel)}°라 걸치기 좋아요`:'가볍게 걸치기 좋아요'}`);
+  else if(t.need===2)r.push('겉옷이 필요한 날인데 옷장에 맞는 아우터가 없어요. 아우터 사진을 추가해 보세요');
+  if(wx&&wx.rain>=50)r.push(c.shoes?.rainOk?`${lbl(c.shoes)}: 비 와도 괜찮은 신발이에요`:'비 예보가 있어요. 방수 신발이 있으면 태그해 두세요');
+  const loud=[c.top,c.bottom,c.dress,c.outer].filter(p=>p&&!NEUTRAL.has(p.color));
+  if(loud.length===1)r.push(`${loud[0].color} 하나만 포인트로, 나머지는 무난한 색이라 잘 어울려요`);
+  return r;
+}
+function recommend(){
+  const t=target(),style=$('#style').value,tagged=items.filter(i=>i.cat);
+  const by=k=>tagged.filter(i=>i.cat===k);
+  const pre=(arr,w,n=8)=>arr.map(i=>[i,Math.abs(i.warmth-w)+(daysAgo(i.lastWorn)<=2?1.5:0)]).sort((a,b)=>a[1]-b[1]).slice(0,n).map(x=>x[0]);
+  const tops=pre(by('top'),t.top),bots=pre(by('bottom'),t.bottom),dresses=pre(by('dress'),(t.top+t.bottom)/2,5);
+  const outs=[null,...pre(by('outer'),t.outer,6)],shoes=by('shoes').length?pre(by('shoes'),Math.min(t.top,3),5):[null];
+  const bases=[...tops.flatMap(tp=>bots.map(bt=>({top:tp,bottom:bt}))),...dresses.map(d=>({dress:d}))];
+  const all=[];
+  for(const b of bases)for(const o of outs)for(const sh of shoes){const c={...b,outer:o,shoes:sh};c.s=score(c,t,style,shuffleN);all.push(c)}
+  all.sort((a,b)=>b.s-a.s);
+  const pick=[],used=new Set();
+  for(const c of all){const k=(c.dress||c.top).id+(c.bottom?.id||'');if(used.has(k))continue;used.add(k);pick.push(c);if(pick.length===4)break}
+  return {pick,t,missing:!bases.length};
+}
+const fig=(p)=>p?`<figure><img src="${url(p)}" alt="${esc(p.name||p.color+' '+CATN[p.cat])}"><figcaption>${esc(p.name||p.color+' '+CATN[p.cat])}</figcaption></figure>`:'';
+let current=null;
+function renderRec(){
+  const {pick,t,missing}=recommend();current=pick[0];
+  if(missing){
+    $('#best').innerHTML=`<div class="empty"><svg viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M60 22a8 8 0 1 1 8-8M60 22v6L10 62h100L60 28"/></svg><div><b style="color:var(--ink)">옷장이 비어 있어요</b><br>${items.length?'상의와 하의(또는 원피스)를 태그하면 코디가 떠요':'아래 <b>내 옷장</b>에서 옷 사진을 넣어 주세요'}</div><button class="pri" type="button" id="goCloset">옷 사진 넣으러 가기</button></div>`;
+    $('#goCloset').onclick=()=>tab('closet');
+    $('#why').innerHTML='';$('#bestBtns').hidden=true;$('#alts').innerHTML='<p class="note">옷이 더 모이면 다른 조합도 보여 드려요.</p>';return}
+  const c=pick[0];
+  $('#best').innerHTML=[c.outer,c.top,c.dress,c.bottom,c.shoes].map(fig).join('');
+  $('#why').innerHTML=reasons(c,t).map(r=>`<li>${esc(r)}</li>`).join('');
+  $('#bestBtns').hidden=false;
+  $('#alts').innerHTML=pick.slice(1).map((a,i)=>`<div class="alt"><div class="flat">${[a.outer,a.top,a.dress,a.bottom,a.shoes].map(fig).join('')}</div><div class="row" style="margin-top:10px;justify-content:space-between"><span class="note">${esc(reasons(a,t)[0])}</span><button type="button" data-alt="${i+1}">이걸로 할래요</button></div></div>`).join('')||'<p class="note">옷을 더 넣으면 다른 조합도 보여 드려요.</p>';
+  $('#alts').onclick=e=>{const b=e.target.closest('[data-alt]');if(b)wear(pick[+b.dataset.alt])};
+}
+async function wear(c){
+  for(const p of [c.top,c.bottom,c.dress,c.outer,c.shoes].filter(Boolean)){p.lastWorn=today();p.worn=(p.worn||0)+1;await putItem(p)}
+  toast('좋아요! 며칠간은 겹치지 않게 추천할게요');renderAll();
+}
+$('#wear').onclick=()=>current&&wear(current);
+$('#shuffle').onclick=()=>{shuffleN=(shuffleN*7+13)%997||1;renderRec()};
+$('#style').onchange=()=>{try{localStorage.setItem('codi-style',$('#style').value)}catch(e){}renderRec()};
+
+/* ---------- closet ---------- */
+function renderCloset(){
+  const todo=items.filter(i=>!i.cat);
+  $('#cnt').textContent=items.length?`(${items.length})`:'';
+  $('#filters').innerHTML=[['all','전체'],...CATS].map(([v,l])=>`<button type="button" class="chip" data-f="${v}" aria-pressed="${filter===v}">${l} ${v==='all'?items.length:items.filter(i=>i.cat===v).length}</button>`).join('');
+  $('#todoBtn').hidden=!todo.length;$('#todoBtn').textContent=`태그 안 한 사진 ${todo.length}장 정리하기`;
+  const list=items.filter(i=>filter==='all'||i.cat===filter).sort((a,b)=>(!a.cat)-(!b.cat)||(b.added>a.added?1:-1));
+  $('#grid').innerHTML=list.map(i=>`<button type="button" class="item${i.cat?'':' todo'}" data-id="${i.id}"><img src="${url(i)}" alt="" loading="lazy"><div class="meta"><span>${esc(i.name||(i.cat?i.color+' '+CATN[i.cat]:'태그 필요'))}</span><span class="dots" title="두께">${i.cat?'●'.repeat(i.warmth):''}</span></div></button>`).join('')||'<p class="note">아직 옷이 없어요. 위에 사진을 넣어 주세요.</p>';
+}
+$('#filters').onclick=e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;renderCloset()}};
+$('#grid').onclick=e=>{const b=e.target.closest('[data-id]');if(b){queue=[];openEd(b.dataset.id)}};
+$('#todoBtn').onclick=()=>{queue=items.filter(i=>!i.cat).map(i=>i.id);openEd(queue.shift())};
+$('#file').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+$('#cam').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+const drop=$('#drop');
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('on')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('on')}));
+drop.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
+function tab(name){document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===name));$('#tab-alts').hidden=name!=='alts';$('#tab-closet').hidden=name!=='closet';if(name==='closet')$('#tab-closet').scrollIntoView({behavior:'smooth',block:'start'})}
+document.querySelector('nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)tab(b.dataset.tab)};
+function renderAll(){renderCloset();renderRec()}
+
+/* ---------- backup ---------- */
+const b64=blob=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob)});
+$('#exp').onclick=async()=>{
+  const data=await Promise.all(items.map(async i=>({...i,img:await b64(i.img)})));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v:1,items:data})],{type:'application/json'}));a.download=`옷장백업-${today()}.json`;a.click();toast('백업 파일을 저장했어요');
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+};
+$('#imp').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const j=JSON.parse(await f.text());let n=0;
+    for(const i of j.items||[]){if(items.some(x=>x.id===i.id))continue;const img=await (await fetch(i.img)).blob();const it={...i,img};await putItem(it);items.push(it);n++}
+    renderAll();toast(n+'벌을 불러왔어요')}catch(err){toast('백업 파일을 읽지 못했어요')}
+};
+
+/* ---------- start ---------- */
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+try{navigator.storage?.persist?.()}catch(e){}
+try{$('#style').value=localStorage.getItem('codi-style')||''}catch(e){}
+loadAll().then(a=>{items=a||[];renderAll();if(!items.length)tab('closet')}).catch(()=>{toast('이 브라우저에서는 저장을 쓸 수 없어요');renderAll()});
+let saved=null;try{saved=JSON.parse(localStorage.getItem('codi-loc'))}catch(e){}
+if(saved)getWeather(saved.lat,saved.lon,saved.label);else{getWeather(37.566,126.978,'서울');useGps()}
+}
+</script>
+</body>
+</html>
